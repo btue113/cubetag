@@ -10,6 +10,9 @@
 //! | 8 × len | payload |
 //! | rest | zero |
 //!
+//! Smudges are decoded as erasures (bits whose values are unknown): see [`fill_erasures`]. That
+//! step lives here, not in ecc-hypercube, because it is specific to this demo.
+//!
 //! The module exports a plain C ABI (no wasm-bindgen): JavaScript writes into the input buffer,
 //! calls a function and reads the output buffer.
 
@@ -23,6 +26,90 @@ pub const MAX_PAYLOAD: usize = (K - 24) / 8; // 94 bytes
 fn code() -> &'static EgCyclic {
     static CODE: OnceLock<EgCyclic> = OnceLock::new();
     CODE.get_or_init(|| EgCyclic::new(5).expect("s = 5 is supported"))
+}
+
+/// Offsets of the base affine line of EG(2, 2^5): line `l` is the 32 bits `(l + d) % N`, and
+/// every codeword has even parity on every line. Built the same way as in `EgCyclic::new`: bit `i`
+/// is the point `alpha^i` of GF(2^10), and the base line is the points `1 + c * alpha` for `c` in
+/// the subfield GF(2^5), stored as their logs.
+fn line_offsets() -> &'static [usize; 32] {
+    static D: OnceLock<[usize; 32]> = OnceLock::new();
+    D.get_or_init(|| {
+        const M: u32 = 10;
+        const POLY: usize = 0b100_0000_1001; // x^10 + x^3 + 1
+        let (n, q) = (N, 32usize);
+        let mut els = vec![0usize; n];
+        let mut log = vec![0usize; n + 1];
+        let mut x = 1usize;
+        for (i, slot) in els.iter_mut().enumerate() {
+            *slot = x;
+            log[x] = i;
+            x <<= 1;
+            if x & (1 << M) != 0 {
+                x ^= POLY;
+            }
+        }
+        let mut d = [0usize; 32];
+        for (i, slot) in d.iter_mut().enumerate() {
+            let c = if i == 0 { 0 } else { els[(i - 1) * (q + 1)] }; // subfield element
+            let pt = if c == 0 { 1 } else { 1 ^ els[(log[c] + 1) % n] }; // 1 + c * alpha
+            *slot = log[pt];
+        }
+        d
+    })
+}
+
+/// Fills erased bits by majority votes. A line whose only unknown bit is `c` predicts `c`: the
+/// value that makes the line's parity even. Each round, every unknown bit takes the majority of
+/// the predictions from its 32 lines, and bits with a strict majority are filled, which can leave
+/// more lines with a single unknown. Rounds repeat until nothing changes; bits no line reaches
+/// stay as received. The ordinary decoder then fixes any wrong bits that remain.
+pub fn fill_erasures(received: &[bool], erased: &[bool]) -> Vec<bool> {
+    let d = line_offsets();
+    let mut word: Vec<bool> = received.iter().zip(erased).map(|(&b, &e)| b && !e).collect();
+    let mut unknown = erased.to_vec();
+    let mut cnt = vec![0u8; N];
+    let mut par = vec![false; N];
+    for l in 0..N {
+        for &dj in d {
+            let c = (l + dj) % N;
+            cnt[l] += unknown[c] as u8;
+            par[l] ^= word[c] && !unknown[c];
+        }
+    }
+    let lines_of = |c: usize| d.iter().map(move |&dj| (c + N - dj) % N);
+    loop {
+        let mut fills = Vec::new();
+        for c in (0..N).filter(|&c| unknown[c]) {
+            let (mut ones, mut votes) = (0, 0);
+            for l in lines_of(c) {
+                if cnt[l] == 1 {
+                    votes += 1;
+                    ones += par[l] as usize;
+                }
+            }
+            if votes > 0 && 2 * ones != votes {
+                fills.push((c, 2 * ones > votes));
+            }
+        }
+        if fills.is_empty() {
+            break;
+        }
+        for (c, v) in fills {
+            word[c] = v;
+            unknown[c] = false;
+            for l in lines_of(c) {
+                cnt[l] -= 1;
+                par[l] ^= v;
+            }
+        }
+    }
+    for c in 0..N {
+        if unknown[c] {
+            word[c] = received[c];
+        }
+    }
+    word
 }
 
 pub fn crc16(data: &[u8]) -> u16 {
@@ -69,10 +156,17 @@ pub fn decode(received: &[bool]) -> Decoded {
 /// Like [`decode`], with `erased[i] == true` marking bits whose values are unknown (for example
 /// modules under a smudge).
 pub fn decode_with_erasures(received: &[bool], erased: &[bool]) -> Decoded {
-    let Ok(dec) = code().decode_with_erasures(received, erased) else { return Decoded::Failed };
+    if received.len() != N || erased.len() != N {
+        return Decoded::Failed;
+    }
+    let any = erased.iter().any(|&e| e);
+    let filled = if any { fill_erasures(received, erased) } else { received.to_vec() };
+    let Ok(mut dec) = code().decode(&filled) else { return Decoded::Failed };
     if !dec.converged {
         return Decoded::Failed;
     }
+    // report only the known bits that were corrected
+    dec.flips = (0..N).filter(|&i| !erased[i] && dec.codeword[i] != received[i]).count();
     let byte = |i: usize| (0..8).fold(0u8, |acc, j| acc | (dec.message[8 * i + j] as u8) << j);
     let len = byte(0) as usize;
     if len > MAX_PAYLOAD {
@@ -182,6 +276,22 @@ mod tests {
         }
         assert_eq!(decode(&rx), Decoded::Failed);
         assert!(matches!(decode_with_erasures(&rx, &erased), Decoded::Ok { ref payload, flips: 6 } if payload == msg));
+    }
+
+    #[test]
+    fn lines_are_parity_checks() {
+        let d = line_offsets();
+        let mut distinct = d.to_vec();
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), 32);
+        for msg in [&b"line check"[..], b"https://example.com/cubetag?id=12345"] {
+            let bits = encode(msg).unwrap();
+            for l in 0..N {
+                let parity = d.iter().fold(false, |p, &dj| p ^ bits[(l + dj) % N]);
+                assert!(!parity, "line {l} has odd parity");
+            }
+        }
     }
 
     #[test]

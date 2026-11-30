@@ -11,5 +11,5 @@ dependencies = [
 
 [[package]]
 name = "ecc-hypercube"
-version = "0.6.0"
-source = "git+https://github.com/btue113/ECC-HyperCube?rev=084c318#084c3185c09491299e28f363b30c4c2d4888eb1f"
+version = "0.5.1"
+source = "git+https://github.com/btue113/ECC-HyperCube?rev=9063058#90630589fb952fbafd992f8ed5fd859f90d0f2a0"

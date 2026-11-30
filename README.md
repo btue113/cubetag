@@ -5,7 +5,7 @@ EG(2, 2⁵) from [ecc-hypercube](https://github.com/btue113/ECC-HyperCube), deco
 
 The repo is a **damage lab**: the same text is drawn as a standard QR code and as a CubeTag. Both get
 exactly the same spots, scratches or smudge, and each is read back from the damaged pixels, the QR code
-by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 63 KB (24 KB gzipped) WebAssembly
+by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 64 KB (25 KB gzipped) WebAssembly
 decoder. No server, no build step, no framework.
 
 There is also a **camera scanner** (`scan.html`): point a phone at a CubeTag and a QR code, for
@@ -47,9 +47,11 @@ spots lands on bits scattered over the whole codeword.
 **Smudges are read as erasures.** A shuffled codeword almost never puts 16 modules of one colour in
 a solid 4 × 4 square (a chance of 2 in 65,536 per square), but a smudge or a patch of glare is made
 of them. The reader marks the cells under such squares as *unknown* and, if a plain decode fails,
-decodes again with them as erasures (`EgCyclic::decode_with_erasures`, ecc-hypercube 0.6.0). An
-unknown bit costs far less than a wrong one: the 1023-bit code fixes 16 wrong bits for certain, but
-recovers 120 random unknown bits every time.
+decodes again with them as erasures. Each unknown bit is filled by a majority vote of the code's
+parity checks (affine lines) that have it as their only unknown, round by round, and the filled word
+goes to EgCyclic's ordinary decoder. An unknown bit costs far less than a wrong one: the 1023-bit code
+fixes 16 wrong bits for certain, but recovers about 120 random unknown bits. This step is part of
+CubeTag (`fill_erasures` in `wasm/src/lib.rs`), not ecc-hypercube.
 
 ## Results
 
@@ -175,9 +177,10 @@ follows.
 
 **ecc-hypercube (the EgCyclic decoder), compiled to WebAssembly.**
 
-- `wasm/Cargo.toml` takes it as a Rust git dependency, pinned to commit `084c318` (0.6.0), and
-  `wasm/Cargo.lock` is committed.
-- `wasm/src/lib.rs` adds the payload framing (length byte, CRC-16) and exports a plain C ABI:
+- `wasm/Cargo.toml` takes it as a Rust git dependency, pinned to commit `9063058` (0.5.1), and
+  `wasm/Cargo.lock` is committed. CubeTag uses only its public `EgCyclic` API.
+- `wasm/src/lib.rs` adds the payload framing (length byte, CRC-16) and the smudge erasure filling,
+  and exports a plain C ABI:
   `ct_in_ptr`, `ct_out_ptr`, `ct_capacity`, `ct_encode`, `ct_decode` and `ct_flips`.
 - There is no wasm-bindgen and no JS glue file, and the module imports nothing.
 - `npm run build:wasm` runs `cargo build --release --target wasm32-unknown-unknown` (LTO,
