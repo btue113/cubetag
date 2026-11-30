@@ -11,6 +11,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 ecc-hypercube = { git = "https://github.com/btue113/ECC-HyperCube", rev = "b12b271" }
+# Reed–Solomon errors-and-erasures decoder for the QR side of the comparison (GF(256) 0x11d,
+# generator roots alpha^0.., the same as QR codes).
+reed-solomon = "=0.2.1"
 
 [profile.release]
 opt-level = 3

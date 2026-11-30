@@ -1,9 +1,10 @@
 // One damage trial: the same payload as a QR code and as a CubeTag, the same damage, two readers.
 // Used by the web page and by bench/sweep.mjs, so the page and the published numbers agree.
 
-import { layout, SIZE, read, structural } from "./cubetag.js";
+import { layout, SIZE, read, structural, otsu } from "./cubetag.js";
+import { findMask, readQRWithErasures } from "./qrrs.js";
 import { makeQR, readQR } from "./qr.js";
-import { render, damage } from "./damage.js";
+import { render, damage, QUIET } from "./damage.js";
 
 export const PX = 6; // pixels per module, for both symbols
 
@@ -14,6 +15,7 @@ export function makeLab({ codec, jsQR, qrcode, payload, level }) {
   const tagBits = codec.encode(payload);
   if (!tagBits) throw new Error(`CubeTag holds at most ${codec.capacity} bytes`);
   const tag = layout(tagBits);
+  const mask = findMask(codec, qr); // the reader is told the mask, as if the format bits read perfectly
 
   /** opts: damage options (see damage.js) plus { spareFinders } */
   function run(opts) {
@@ -21,6 +23,12 @@ export function makeLab({ codec, jsQR, qrcode, payload, level }) {
     let t0 = performance.now();
     const qOut = readQR(jsQR, qImg.gray, qImg.w, qImg.h);
     const qMs = performance.now() - t0;
+    const qrOwn = (mode) => {
+      const t = performance.now();
+      const out = readQRWithErasures(codec, qImg.gray, qImg.w, qr, mask, { px: PX, quiet: QUIET, thr: otsu(qImg.gray), mode });
+      return { ok: same(out, payload), wrong: !!out && !same(out, payload), ms: performance.now() - t };
+    };
+    const qrErrors = qrOwn("errors"), qrGmd = qrOwn("gmd");
 
     const tImg = damage(render(tag, SIZE, PX), SIZE, PX, { ...opts, spare: opts.spareFinders ? structural : null });
     t0 = performance.now();
@@ -30,6 +38,8 @@ export function makeLab({ codec, jsQR, qrcode, payload, level }) {
     const t2 = performance.now();
     return {
       qr: { ok: same(qOut, payload), wrong: !!qOut && !same(qOut, payload), ms: qMs, img: qImg },
+      qrErrors,
+      qrGmd,
       tag: {
         ok: dec.status === "ok" && same(dec.payload, payload),
         status: dec.status,

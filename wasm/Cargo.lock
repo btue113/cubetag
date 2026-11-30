@@ -7,9 +7,16 @@ name = "cubetag-wasm"
 version = "0.1.0"
 dependencies = [
  "ecc-hypercube",
+ "reed-solomon",
 ]
 
 [[package]]
 name = "ecc-hypercube"
 version = "0.5.1"
 source = "git+https://github.com/btue113/ECC-HyperCube?rev=b12b271#b12b2710298db4f2c2018945994b1daf32bc11f3"
+
+[[package]]
+name = "reed-solomon"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13de68c877a77f35885442ac72c8beb7c2f0b09380c43b734b9d63d1db69ee54"

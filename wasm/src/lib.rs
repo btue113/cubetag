@@ -138,6 +138,49 @@ pub extern "C" fn ct_decode() -> i32 {
     }
 }
 
+// ---------- Reed–Solomon for the QR comparison (crate `reed-solomon` 0.2.1) ----------
+
+/// Decodes one QR Reed–Solomon block: `n` bytes (data then parity, as in the QR standard) at the
+/// start of the input buffer, followed by `n_erase` erasure positions (one byte each). Writes the
+/// corrected block to the output buffer. Returns the number of errors fixed outside the erasures,
+/// or -1 if the block cannot be decoded with `2 * errors + erasures <= nsym - margin`.
+#[no_mangle]
+pub extern "C" fn rs_decode(n: i32, nsym: i32, n_erase: i32, margin: i32) -> i32 {
+    let (inp, out) = unsafe { (&*IN.0.get(), &mut *OUT.0.get()) };
+    let (n, nsym, f) = (n as usize, nsym as usize, n_erase.max(0) as usize);
+    if n == 0 || n > 255 || nsym == 0 || nsym >= n || f + (margin.max(0) as usize) > nsym || n + f > 4096 {
+        return -1;
+    }
+    let block = &inp[..n];
+    let erase = &inp[n..n + f];
+    if erase.iter().any(|&p| p as usize >= n) {
+        return -1;
+    }
+    let Ok(fixed) = reed_solomon::Decoder::new(nsym).correct(block, Some(erase)) else { return -1 };
+    let fixed: &[u8] = &fixed[..];
+    // errors = changed bytes outside the erasures; enforce the reserve of `margin` parity bytes
+    let errors = (0..n).filter(|&i| !erase.contains(&(i as u8)) && fixed[i] != block[i]).count();
+    if 2 * errors + f + margin.max(0) as usize > nsym {
+        return -1;
+    }
+    out[..n].copy_from_slice(fixed);
+    errors as i32
+}
+
+/// Encodes `k` data bytes from the input buffer with `nsym` parity bytes (for tests).
+#[no_mangle]
+pub extern "C" fn rs_encode(k: i32, nsym: i32) -> i32 {
+    let (inp, out) = unsafe { (&*IN.0.get(), &mut *OUT.0.get()) };
+    let (k, nsym) = (k as usize, nsym as usize);
+    if k + nsym > 255 || nsym == 0 {
+        return -1;
+    }
+    let enc = reed_solomon::Encoder::new(nsym).encode(&inp[..k]);
+    let enc: &[u8] = &enc[..];
+    out[..enc.len()].copy_from_slice(enc);
+    enc.len() as i32
+}
+
 /// Bits corrected by the last successful `ct_decode`.
 #[no_mangle]
 pub extern "C" fn ct_flips() -> i32 {
