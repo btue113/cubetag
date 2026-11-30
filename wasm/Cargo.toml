@@ -10,7 +10,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-ecc-hypercube = { git = "https://github.com/btue113/ECC-HyperCube", rev = "b12b271" }
+ecc-hypercube = { git = "https://github.com/btue113/ECC-HyperCube", rev = "084c318" }
 
 [profile.release]
 opt-level = 3

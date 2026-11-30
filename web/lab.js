@@ -1,7 +1,7 @@
 // One damage trial: the same payload as a QR code and as a CubeTag, the same damage, two readers.
 // Used by the web page and by bench/sweep.mjs, so the page and the published numbers agree.
 
-import { layout, SIZE, read, structural } from "./cubetag.js";
+import { layout, SIZE, read, structural, decodeRead } from "./cubetag.js";
 import { makeQR, readQR } from "./qr.js";
 import { render, damage } from "./damage.js";
 
@@ -26,7 +26,7 @@ export function makeLab({ codec, jsQR, qrcode, payload, level }) {
     t0 = performance.now();
     const rd = read(tImg.gray, tImg.w, tImg.h);
     const t1 = performance.now();
-    const dec = rd ? codec.decode(rd.bits) : { status: "failed" };
+    const dec = rd ? decodeRead(codec, rd) : { status: "failed" };
     const t2 = performance.now();
     return {
       qr: { ok: same(qOut, payload), wrong: !!qOut && !same(qOut, payload), ms: qMs, img: qImg },
@@ -35,6 +35,8 @@ export function makeLab({ codec, jsQR, qrcode, payload, level }) {
         status: dec.status,
         flips: dec.flips ?? 0,
         bitErrors: rd ? rd.bits.reduce((s, v, i) => s + (v !== tagBits[i]), 0) : null,
+        erased: rd ? rd.erased.reduce((s, v) => s + v, 0) : 0,
+        usedErasures: !!dec.usedErasures,
         ms: t2 - t0,
         decodeMs: t2 - t1,
         img: tImg,

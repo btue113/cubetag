@@ -1,10 +1,10 @@
 # 79-byte payload; QR v5-M 37x37 (jsQR 1.4.0); CubeTag 34x34 (EgCyclic 1023,781); 200 trials; spareFinders=false
-kind,level,qr_ok,cubetag_ok,cubetag_bit_errors_mean,cubetag_rejected,qr_wrong,qr_ms,cubetag_ms,cubetag_decode_ms
-scratches,0,1,1,0.0,0,0,13.469,5.393,0.0255
-scratches,2,0.93,1,5.9,0,0,13.742,5.600,0.0327
-scratches,4,0.855,1,11.2,0,0,11.334,6.469,0.0281
-scratches,6,0.75,0.99,16.3,0,0,9.880,6.939,0.1723
-scratches,8,0.605,0.935,22.0,0,0,12.053,6.837,0.1563
-scratches,10,0.38,0.7,27.5,0,0,11.222,7.099,0.2947
-scratches,12,0.15,0.33,32.8,0,0,12.468,6.844,0.2866
-scratches,15,0.01,0.04,40.5,0,0,8.768,5.456,0.1502
+kind,level,qr_ok,cubetag_ok,cubetag_bit_errors_mean,cubetag_erased_mean,cubetag_rejected,qr_wrong,qr_ms,cubetag_ms,cubetag_decode_ms
+scratches,0,1,1,0.0,0.0,0,0,13.717,5.701,0.0802
+scratches,2,0.93,1,5.9,0.1,0,0,11.954,5.177,0.0262
+scratches,4,0.855,1,11.2,0.1,0,0,11.538,7.225,0.0304
+scratches,6,0.75,0.99,16.3,0.4,0,0,9.897,6.916,0.0345
+scratches,8,0.605,0.935,22.0,0.7,0,0,9.746,7.249,0.1095
+scratches,10,0.38,0.7,27.5,0.9,0,0,11.316,6.945,0.1012
+scratches,12,0.15,0.33,32.8,1.1,0,0,10.788,6.914,0.1995
+scratches,15,0.01,0.04,40.5,1.5,0,0,8.517,5.591,0.1836

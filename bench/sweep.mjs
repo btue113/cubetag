@@ -14,14 +14,14 @@ const payload = new TextEncoder().encode("https://tuebui.com/intuitive-informati
 const lab = makeLab({ codec, jsQR, qrcode, payload, level });
 const sw = SWEEPS[kind];
 console.log(`# ${payload.length}-byte payload; QR v${lab.qr.version}-${level} ${lab.qr.size}x${lab.qr.size} (jsQR 1.4.0); CubeTag 34x34 (EgCyclic 1023,781); ${trials} trials; spareFinders=${spare === "spare"}`);
-console.log("kind,level,qr_ok,cubetag_ok,cubetag_bit_errors_mean,cubetag_rejected,qr_wrong,qr_ms,cubetag_ms,cubetag_decode_ms");
+console.log("kind,level,qr_ok,cubetag_ok,cubetag_bit_errors_mean,cubetag_erased_mean,cubetag_rejected,qr_wrong,qr_ms,cubetag_ms,cubetag_decode_ms");
 for (const x of sw.levels) {
-  const a = { qr: 0, tag: 0, bits: 0, rej: 0, qwrong: 0, qms: 0, tms: 0, dms: 0 };
+  const a = { qr: 0, tag: 0, bits: 0, er: 0, rej: 0, qwrong: 0, qms: 0, tms: 0, dms: 0 };
   for (let seed = 1; seed <= +trials; seed++) {
     const r = lab.run({ seed, ...sw.opts(x), spareFinders: spare === "spare" });
-    a.qr += r.qr.ok; a.tag += r.tag.ok; a.bits += r.tag.bitErrors ?? 0; a.rej += r.tag.status === "rejected";
+    a.qr += r.qr.ok; a.tag += r.tag.ok; a.bits += r.tag.bitErrors ?? 0; a.er += r.tag.erased; a.rej += r.tag.status === "rejected";
     a.qwrong += r.qr.wrong; a.qms += r.qr.ms; a.tms += r.tag.ms; a.dms += r.tag.decodeMs;
   }
   const t = +trials;
-  console.log([kind, x, a.qr / t, a.tag / t, (a.bits / t).toFixed(1), a.rej, a.qwrong, (a.qms / t).toFixed(3), (a.tms / t).toFixed(3), (a.dms / t).toFixed(4)].join(","));
+  console.log([kind, x, a.qr / t, a.tag / t, (a.bits / t).toFixed(1), (a.er / t).toFixed(1), a.rej, a.qwrong, (a.qms / t).toFixed(3), (a.tms / t).toFixed(3), (a.dms / t).toFixed(4)].join(","));
 }

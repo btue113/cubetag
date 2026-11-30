@@ -5,7 +5,7 @@ EG(2, 2⁵) from [ecc-hypercube](https://github.com/btue113/ECC-HyperCube), deco
 
 The repo is a **damage lab**: the same text is drawn as a standard QR code and as a CubeTag. Both get
 exactly the same spots, scratches or smudge, and each is read back from the damaged pixels, the QR code
-by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 61 KB (24 KB gzipped) WebAssembly
+by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 63 KB (24 KB gzipped) WebAssembly
 decoder. No server, no build step, no framework.
 
 ```sh
@@ -23,6 +23,13 @@ npm run serve        # then open http://localhost:8137
 
 The 1023 codeword bits fill a 32 × 32 data area in a fixed shuffled order, so a scratch or a group of
 spots lands on bits scattered over the whole codeword.
+
+**Smudges are read as erasures.** A shuffled codeword almost never puts 16 modules of one colour in
+a solid 4 × 4 square (a chance of 2 in 65,536 per square), but a smudge or a patch of glare is made
+of them. The reader marks the cells under such squares as *unknown* and, if a plain decode fails,
+decodes again with them as erasures (`EgCyclic::decode_with_erasures`, ecc-hypercube 0.6.0). An
+unknown bit costs far less than a wrong one: the 1023-bit code fixes 16 wrong bits for certain, but
+recovers 120 random unknown bits every time.
 
 ## Results
 
@@ -49,57 +56,72 @@ bytes are parity and the symbol is 75% bigger (v7, 45 × 45).
 
 | Damage | CubeTag | QR-M, finders spared | QR-Q, finders spared |
 | --- | ---: | ---: | ---: |
-| Spots, 4% of the area | **100%** | 81% | 98% |
-| Spots, 5% | **98%** | 47% | 92% |
-| Spots, 6% | **94%** | 12% | 66% |
-| Spots, 8% | **54%** | 1% | 9% |
-| 8 scratches | **94%** | 89% | 98% |
-| 10 scratches | **70%** | 63% | 96% |
-| 12 scratches | 33% | 33% | 91% |
-| One smudge, 4% of the area | 87% | **100%** | 100% |
-| One smudge, 6% | 2% | **100%** | 100% |
-| One smudge, 10% | 0% | **94%** | 100% |
+| Spots, 4% | 100% | 81% | 99% |
+| Spots, 5% | 99% | 47% | 92% |
+| Spots, 6% | 94% | 13% | 66% |
+| Spots, 8% | 54% | 1% | 9% |
+| Scratches, 6 | 99% | 98% | 99% |
+| Scratches, 8 | 94% | 89% | 99% |
+| Scratches, 10 | 70% | 63% | 97% |
+| Scratches, 12 | 33% | 33% | 91% |
+| One smudge, 8% | 100% | 100% | 100% |
+| One smudge, 10% | 100% | 94% | 100% |
+| One smudge, 12% | 93% | 46% | 100% |
+| One smudge, 15% | 23% | 9% | 98% |
 
 - **Spots (dirt, print speckle): CubeTag wins clearly.** At 6% spots it reads 94% of the time,
-  against 12% for the similar-sized QR-M, with a smaller symbol and a third less parity. Only the much
-  bigger QR-Q gets close, and it still falls behind from 5% spots.
-- **Scratches: about even with QR-M**, behind the bigger QR-Q.
-- **One big smudge: the QR code wins.** Reed–Solomon counts damage in bytes, so a smudge over 60
-  neighbouring modules costs it only a few bytes. The same smudge costs CubeTag about 60 bit errors,
-  past what its votes fix (reliably about 25–30). A CubeTag would need erasure marking or several
-  interleaved codewords to compete here.
+  against 13% for the similar-sized QR-M, with a smaller symbol and a third less parity. Even the much
+  bigger QR-Q falls behind from 5% spots.
+- **One smudge: CubeTag wins against QR-M.** Marked as unknown, a smudge over 12% of the symbol still
+  reads 93% of the time, against 46% for QR-M. Only the much bigger QR-Q does better.
+- **Scratches: about even with QR-M**, behind the bigger QR-Q. Scratches are thin, so they are not
+  marked as smudges and count as wrong bits.
 
 ### All settings
 
 "Spared" leaves the finder patterns (QR) and frame (CubeTag) undamaged; the other columns damage
-everything. QR-L and QR-M are v5, 37 × 37; QR-Q is v7, 45 × 45.
+everything. QR-L and QR-M are v5, 37 × 37; QR-Q is v7, 45 × 45. Spots are ink or paper dots 0.6 module
+wide, scratches are lines 0.4 module wide, and the smudge is one ink disk. Print these tables with
+`node bench/tables.mjs`.
 
-**Spots** (ink or paper dots 0.6 module wide, % of the symbol area):
+**Spots** (% of the area)
 
-| spots | CubeTag | QR-L | QR-M | QR-M spared | QR-Q (75% bigger) | QR-Q spared |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2% | **100%** | 78% | 86% | 100% | 81% | 100% |
-| 4% | **100%** | 3% | 53% | 81% | 67% | 98% |
-| 5% | **98%** | 0% | 23% | 47% | 54% | 92% |
-| 6% | **94%** | 0% | 9% | 12% | 32% | 66% |
-| 8% | **54%** | 0% | 0% | 1% | 4% | 9% |
+| Spots | CubeTag | QR-L | QR-L spared | QR-M | QR-M spared | QR-Q | QR-Q spared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| 1% | 100% | 93% | 100% | 93% | 100% | 89% | 100% |
+| 2% | 100% | 78% | 94% | 87% | 100% | 82% | 100% |
+| 3% | 100% | 32% | 49% | 75% | 98% | 72% | 100% |
+| 4% | 100% | 3% | 5% | 53% | 81% | 67% | 99% |
+| 5% | 99% | 0% | 1% | 23% | 47% | 54% | 92% |
+| 6% | 94% | 0% | 0% | 9% | 13% | 32% | 66% |
+| 8% | 54% | 0% | 0% | 0% | 1% | 4% | 9% |
 
-**Scratches** (lines 0.4 module wide):
+**Scratches**
 
-| scratches | CubeTag | QR-L | QR-M | QR-M spared | QR-Q | QR-Q spared |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 6 | **99%** | 46% | 75% | 98% | 82% | 99% |
-| 8 | **94%** | 13% | 60% | 89% | 74% | 98% |
-| 10 | 70% | 3% | 38% | 63% | 67% | **96%** |
-| 12 | 33% | 1% | 15% | 33% | 57% | **91%** |
+| Scratches | CubeTag | QR-L | QR-L spared | QR-M | QR-M spared | QR-Q | QR-Q spared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| 2 | 100% | 93% | 100% | 93% | 100% | 93% | 100% |
+| 4 | 100% | 77% | 92% | 86% | 100% | 85% | 100% |
+| 6 | 99% | 46% | 64% | 75% | 98% | 82% | 99% |
+| 8 | 94% | 13% | 24% | 61% | 89% | 74% | 99% |
+| 10 | 70% | 3% | 7% | 38% | 63% | 67% | 97% |
+| 12 | 33% | 1% | 1% | 15% | 33% | 57% | 91% |
+| 15 | 4% | 0% | 0% | 1% | 8% | 40% | 77% |
 
-**One smudge** (a single ink disk, % of the symbol area):
+**One smudge** (% of the area)
 
-| smudge | CubeTag | QR-L | QR-M | QR-M spared | QR-Q | QR-Q spared |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4% | 87% | 83% | 81% | **100%** | 88% | **100%** |
-| 6% | 2% | 39% | 81% | **100%** | 88% | **100%** |
-| 10% | 0% | 0% | 74% | 94% | 88% | **100%** |
+| One smudge | CubeTag | QR-L | QR-L spared | QR-M | QR-M spared | QR-Q | QR-Q spared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 100% | 100% | 100% | 100% | 100% | 100% | 100% |
+| 2% | 100% | 83% | 100% | 84% | 100% | 88% | 100% |
+| 4% | 100% | 84% | 100% | 82% | 100% | 88% | 100% |
+| 6% | 100% | 39% | 55% | 82% | 100% | 88% | 100% |
+| 8% | 100% | 1% | 11% | 81% | 100% | 88% | 100% |
+| 10% | 100% | 0% | 3% | 75% | 94% | 88% | 100% |
+| 12% | 93% | 0% | 0% | 30% | 46% | 88% | 100% |
+| 15% | 23% | 0% | 0% | 1% | 9% | 86% | 98% |
 
 With nothing spared, the QR finder squares become a weak point: QR-M already fails 7% of the time
 at 1% spots. CubeTag's frame is found from medians over every row and column, so a few spots on it
@@ -110,15 +132,17 @@ so it is kept out of the headline.
 at any position and angle, so total read times are not a fair race. The EgCyclic decoding step alone
 takes tens to a few hundred microseconds in WebAssembly, more when there is more to fix.
 
-Neither reader ever returned wrong text in these runs: every failure was a failure to read.
+Neither reader ever returned wrong text in these runs, and CubeTag's CRC-16 never had to reject a
+decode: every failure was a failure to read.
 
 ## Layout
 
 ```
 wasm/        Rust: payload framing + CRC, C ABI exports over ecc-hypercube's EgCyclic
-web/         the page: cubetag.js (symbol, reader), qr.js, damage.js, lab.js (one trial), app.js
+web/         the page: cubetag.js (symbol, reader, smudge marking), qr.js, damage.js,
+             lab.js (one trial), app.js
 web/vendor/  jsQR 1.4.0 (Apache-2.0) and qrcode-generator 1.4.4 (MIT), for the comparison
-bench/       sweep.mjs: the same trials in Node, as CSV
+bench/       sweep.mjs (the same trials in Node, as CSV), tables.mjs (the README tables)
 ```
 
 ## How the libraries are brought in
@@ -128,7 +152,7 @@ clone can be served as is. The three outside pieces are pinned and come in as fo
 
 **ecc-hypercube (the EgCyclic decoder), compiled to WebAssembly.**
 
-- `wasm/Cargo.toml` takes it as a Rust git dependency, pinned to commit `b12b271`, and
+- `wasm/Cargo.toml` takes it as a Rust git dependency, pinned to commit `084c318` (0.6.0), and
   `wasm/Cargo.lock` is committed.
 - `wasm/src/lib.rs` adds the payload framing (length byte, CRC-16) and exports a plain C ABI:
   `ct_in_ptr`, `ct_out_ptr`, `ct_capacity`, `ct_encode`, `ct_decode` and `ct_flips`.
@@ -174,7 +198,6 @@ toolchain (1.99.0).
 - Reading from a phone camera (finding a tilted symbol and correcting perspective).
 - Soft decoding: the reader already measures each module's grey level, which a soft decoder could
   use instead of rounding to black or white.
-- Erasures for large smudges.
 
 The QR side is read by jsQR, which corrects errors only, like the common open-source QR readers. A QR
 reader that also marks unreliable bytes as erasures does better (at 6% spots, QR-M rose from 13% to

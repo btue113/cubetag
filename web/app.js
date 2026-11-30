@@ -63,7 +63,8 @@ function update() {
   $("qrVerdict").innerHTML = r.qr.ok
     ? `<span class="ok">✓ Read</span><small>${ms(r.qr.ms)} in jsQR</small>`
     : `<span class="bad">✗ ${r.qr.wrong ? "Wrong text" : "Not read"}</span><small>${ms(r.qr.ms)} in jsQR</small>`;
-  const errs = r.tag.bitErrors == null ? "" : `${r.tag.bitErrors} of 1023 bits read wrong; `;
+  const smudge = r.tag.usedErasures ? `${r.tag.erased} bits under a smudge treated as unknown; ` : "";
+  const errs = (r.tag.bitErrors == null ? "" : `${r.tag.bitErrors} of 1023 bits read wrong; `) + smudge;
   $("tagVerdict").innerHTML = r.tag.ok
     ? `<span class="ok">✓ Read</span><small>${errs}corrected in ${ms(r.tag.decodeMs)} (${ms(r.tag.ms)} with image)</small>`
     : `<span class="bad">✗ ${r.tag.status === "rejected" ? "Rejected by checksum" : "Not read"}</span><small>${errs}${ms(r.tag.ms)}</small>`;

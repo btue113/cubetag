@@ -63,7 +63,13 @@ pub enum Decoded {
 }
 
 pub fn decode(received: &[bool]) -> Decoded {
-    let Ok(dec) = code().decode(received) else { return Decoded::Failed };
+    decode_with_erasures(received, &[false; N])
+}
+
+/// Like [`decode`], with `erased[i] == true` marking bits whose values are unknown (for example
+/// modules under a smudge).
+pub fn decode_with_erasures(received: &[bool], erased: &[bool]) -> Decoded {
+    let Ok(dec) = code().decode_with_erasures(received, erased) else { return Decoded::Failed };
     if !dec.converged {
         return Decoded::Failed;
     }
@@ -121,13 +127,15 @@ pub extern "C" fn ct_encode(len: i32) -> i32 {
     }
 }
 
-/// Decodes 1023 bytes (0 or 1) from the input buffer. On success writes the payload to the
-/// output buffer and returns its length; returns -1 if decoding failed, -2 if it was rejected.
+/// Decodes 1023 bytes (0 or 1) from the input buffer, followed by 1023 erasure flags (non-zero =
+/// unknown). On success writes the payload to the output buffer and returns its length; returns
+/// -1 if decoding failed, -2 if it was rejected.
 #[no_mangle]
 pub extern "C" fn ct_decode() -> i32 {
     let (inp, out) = unsafe { (&*IN.0.get(), &mut *OUT.0.get()) };
     let rx: Vec<bool> = inp[..N].iter().map(|&b| b != 0).collect();
-    match decode(&rx) {
+    let erased: Vec<bool> = inp[N..2 * N].iter().map(|&b| b != 0).collect();
+    match decode_with_erasures(&rx, &erased) {
         Decoded::Ok { payload, flips } => {
             out[..payload.len()].copy_from_slice(&payload);
             unsafe { FLIPS = flips as i32 };
@@ -156,6 +164,24 @@ mod tests {
             bits[i] ^= true; // 28 flips, past the guaranteed 16
         }
         assert_eq!(decode(&bits), Decoded::Ok { payload: msg.to_vec(), flips: 28 });
+    }
+
+    #[test]
+    fn smudge_as_erasures() {
+        let msg = b"https://example.com/cubetag?id=12345";
+        let bits = encode(msg).unwrap();
+        // 100 consecutive bits wiped to 1, plus 6 flips elsewhere: far past 16 flips
+        let mut rx = bits.clone();
+        let mut erased = vec![false; N];
+        for i in 200..300 {
+            rx[i] = true;
+            erased[i] = true;
+        }
+        for i in [10, 400, 555, 700, 850, 1000] {
+            rx[i] ^= true;
+        }
+        assert_eq!(decode(&rx), Decoded::Failed);
+        assert!(matches!(decode_with_erasures(&rx, &erased), Decoded::Ok { ref payload, flips: 6 } if payload == msg));
     }
 
     #[test]

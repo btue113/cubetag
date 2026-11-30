@@ -46,9 +46,15 @@ export async function loadCodec(source) {
       const n = x.ct_encode(payload.length);
       return n < 0 ? null : mem().slice(outPtr, outPtr + n);
     },
-    /** Uint8Array(1023) of 0/1 -> { status: "ok" | "failed" | "rejected", payload?, flips? } */
-    decode(bits) {
-      mem().set(bits, inPtr);
+    /**
+     * Uint8Array(1023) of 0/1, and optionally Uint8Array(1023) of erasure flags (1 = unknown)
+     * -> { status: "ok" | "failed" | "rejected", payload?, flips? }
+     */
+    decode(bits, erased) {
+      const m = mem();
+      m.set(bits, inPtr);
+      if (erased) m.set(erased, inPtr + N);
+      else m.fill(0, inPtr + N, inPtr + 2 * N);
       const n = x.ct_decode();
       if (n === -1) return { status: "failed" };
       if (n === -2) return { status: "rejected" };
@@ -123,7 +129,7 @@ function median(a) {
 /**
  * Reads a CubeTag from a grayscale image (Uint8ClampedArray, w*h) that shows it upright.
  * Smooths away pixel noise, finds the frame from the median first/last dark pixel of every row and column, then samples
- * the centre of every data cell. Returns { bits, box } or null.
+ * the centre of every data cell, and marks smudged cells. Returns { bits, erased, box } or null.
  */
 export function read(gray0, w, h) {
   const sm = smooth(gray0, w, h); // used only to find the frame
@@ -145,9 +151,8 @@ export function read(gray0, w, h) {
   if (!(R - L > SIZE && B - T > SIZE)) return null;
   const mx = (R - L) / SIZE, my = (B - T) / SIZE;
   const rad = Math.max(0, Math.floor(Math.min(mx, my) * 0.2));
-  const bits = new Uint8Array(N);
-  for (let j = 0; j < N; j++) {
-    const cell = PERM[j];
+  const cells = new Uint8Array(DATA * DATA); // data area, row-major: 1 = dark
+  for (let cell = 0; cell < DATA * DATA; cell++) {
     const r = 1 + Math.floor(cell / DATA), c = 1 + (cell % DATA);
     const cx = Math.round(L + (c + 0.5) * mx), cy = Math.round(T + (r + 0.5) * my);
     let s = 0, n = 0;
@@ -156,7 +161,48 @@ export function read(gray0, w, h) {
         const x = cx + dx, y = cy + dy;
         if (x >= 0 && y >= 0 && x < w && y < h) { s += gray[y * w + x]; n++; }
       }
-    bits[j] = n && s / n < thr ? 1 : 0;
+    cells[cell] = n && s / n < thr ? 1 : 0;
   }
-  return { bits, box: { L, R, T, B } };
+  const smudged = findSmudges(cells);
+  const bits = new Uint8Array(N), erased = new Uint8Array(N);
+  for (let j = 0; j < N; j++) {
+    bits[j] = cells[PERM[j]];
+    erased[j] = smudged[PERM[j]];
+  }
+  return { bits, erased, box: { L, R, T, B } };
+}
+
+/**
+ * Decodes what `read` returned: first as plain bits, and only if that fails, again with the
+ * smudged cells as erasures. Solid blocks also occur by chance in undamaged data, and marking
+ * those cells unknown would waste correction power, so the erasures are a second attempt. The
+ * CRC-16 rejects a wrong answer from either attempt.
+ */
+export function decodeRead(codec, rd) {
+  const plain = codec.decode(rd.bits);
+  if (plain.status === "ok" || !rd.erased.some((v) => v)) return { ...plain, usedErasures: false };
+  const second = codec.decode(rd.bits, rd.erased);
+  return second.status === "ok" ? { ...second, usedErasures: true } : { ...plain, usedErasures: false };
+}
+
+/** Side of the solid square that marks a smudge, in modules. */
+export const SMUDGE_BLOCK = 4;
+
+/**
+ * Marks data cells covered by a solid SMUDGE_BLOCK x SMUDGE_BLOCK block of one colour. The data
+ * is a shuffled codeword, so such blocks are rare (a 4 x 4 window is solid with probability
+ * 2/65536), while a smudge or a patch of glare is made of them. Marked cells are passed to the
+ * decoder as erasures: unknown, rather than guessed.
+ */
+export function findSmudges(cells) {
+  const k = SMUDGE_BLOCK, out = new Uint8Array(DATA * DATA);
+  for (let r0 = 0; r0 + k <= DATA; r0++)
+    for (let c0 = 0; c0 + k <= DATA; c0++) {
+      const v = cells[r0 * DATA + c0];
+      let solid = true;
+      for (let r = r0; r < r0 + k && solid; r++)
+        for (let c = c0; c < c0 + k; c++) if (cells[r * DATA + c] !== v) { solid = false; break; }
+      if (solid) for (let r = r0; r < r0 + k; r++) out.fill(1, r * DATA + c0, r * DATA + c0 + k);
+    }
+  return out;
 }
