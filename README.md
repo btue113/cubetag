@@ -142,6 +142,10 @@ toolchain (1.99.0).
   use instead of rounding to black or white.
 - Erasures for large smudges.
 
+## Credits
+
+Built with the help of [Claude](https://claude.com/claude-code), Anthropic's AI assistant.
+
 ## License
 
 MIT or Apache-2.0, at your option.
