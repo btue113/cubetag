@@ -1,0 +1,10 @@
+# 79-byte payload; QR v5-M 37x37 (jsQR 1.4.0); CubeTag 34x34 (EgCyclic 1023,781); 200 trials; spareFinders=true
+kind,level,qr_ok,cubetag_ok,cubetag_bit_errors_mean,cubetag_rejected,qr_wrong,qr_ms,cubetag_ms,cubetag_decode_ms
+blob,0,1,1,0.0,0,0,12.436,5.337,0.0186
+blob,0.02,1,1,12.9,0,0,13.385,5.167,0.0269
+blob,0.04,1,0.87,26.0,0,0,10.734,7.065,0.1360
+blob,0.06,1,0.02,38.6,0,0,8.813,7.083,0.3055
+blob,0.08,1,0,51.4,0,0,9.085,7.182,0.6581
+blob,0.1,0.94,0,64.8,0,0,8.947,6.802,0.4131
+blob,0.12,0.46,0,78.0,0,0,8.381,7.582,0.2611
+blob,0.15,0.085,0,97.8,0,0,9.102,6.754,0.5722

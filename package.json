@@ -1,0 +1,17 @@
+{
+  "name": "cubetag",
+  "private": true,
+  "type": "module",
+  "description": "CubeTag: a QR-like 2D code protected by an EgCyclic (1023, 781) code, decoded in the browser",
+  "license": "MIT OR Apache-2.0",
+  "scripts": {
+    "build:wasm": "cd wasm && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/cubetag_wasm.wasm ../web/cubetag.wasm",
+    "vendor": "node bench/vendor.mjs",
+    "sweep": "node bench/sweep.mjs",
+    "serve": "python3 -m http.server -d web 8080"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "qrcode-generator": "1.4.4"
+  }
+}

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CubeTag damage lab</title>
+<meta name="description" content="A QR-like code protected by a hypercube code (EgCyclic 1023, 781). Damage it and a QR code the same way and see which one still reads.">
+<style>
+  :root {
+    --bg: #fcfcfb; --card: #ffffff; --ink: #1d1d1b; --muted: #66665f; --line: #e3e3de;
+    --qr: #3b7dd8; --tag: #d63384; --ok: #1f7a3d; --bad: #b42318; --grid: #ecece8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1a19; --card: #232321; --ink: #ededea; --muted: #a3a39c; --line: #3a3a37;
+      --qr: #5592e6; --tag: #e0559a; --ok: #5cc27f; --bad: #f07167; --grid: #333330;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1a1a19; --card: #232321; --ink: #ededea; --muted: #a3a39c; --line: #3a3a37;
+    --qr: #5592e6; --tag: #e0559a; --ok: #5cc27f; --bad: #f07167; --grid: #333330;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 19px; margin: 40px 0 8px; }
+  p { margin: 8px 0; }
+  .lede { color: var(--muted); max-width: 720px; }
+  code { font: 14px ui-monospace, Menlo, monospace; }
+  a { color: var(--tag); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  label { font-size: 14px; color: var(--muted); }
+  input[type=text] { width: 100%; font: 15px ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+  select, button { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; margin-top: 14px; }
+  .controls output { float: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--tag); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+  .sym h3 { font-size: 16px; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .sym .spec { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .sym canvas { width: 100%; max-width: 360px; display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 4px; }
+  .verdict { margin-top: 10px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .verdict .ok { color: var(--ok); } .verdict .bad { color: var(--bad); }
+  .verdict small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .note { font-size: 13px; color: var(--muted); }
+  #chart { width: 100%; margin-top: 12px; }
+  #chart text { fill: var(--muted); font-size: 12px; }
+  #chart .lbl { fill: var(--ink); font-weight: 600; }
+  .legend { display: flex; gap: 18px; font-size: 14px; margin-top: 10px; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .tip { position: fixed; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; }
+  table { border-collapse: collapse; font-size: 14px; margin-top: 10px; width: 100%; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  details summary { cursor: pointer; font-size: 14px; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CubeTag damage lab</h1>
+  <p class="lede">CubeTag is a QR-like code protected by a code from the hypercube, the cyclic
+    Euclidean-geometry code EG(2, 2<sup>5</sup>): 1023 bits, 781 of them data. Both symbols below carry
+    the same text, get exactly the same damage, and are read back from the damaged pixels. The QR code
+    is read by <a href="https://github.com/cozmo/jsQR">jsQR</a>; the CubeTag by
+    <span id="wasmSize">a small</span> WebAssembly decoder. Everything runs in this page.</p>
+
+  <section class="panel">
+    <label for="text">Text to encode (<span id="bytes">0</span> bytes, CubeTag holds up to <span id="cap">94</span>)</label>
+    <input id="text" type="text" maxlength="200" value="https://tuebui.com/intuitive-information/ — error correction on the hypercube">
+    <div class="row" style="margin-top:12px">
+      <div><label for="level">QR error correction</label><br>
+        <select id="level">
+          <option value="L">L (7% recovery)</option>
+          <option value="M" selected>M (15% recovery)</option>
+          <option value="Q">Q (25% recovery)</option>
+          <option value="H">H (30% recovery)</option>
+        </select></div>
+      <div><label><input type="checkbox" id="spare"> Spare the finder patterns</label><br>
+        <span class="note">Damage only the data, so the two codes are compared, not the two finders.</span></div>
+    </div>
+    <div class="controls">
+      <div><label for="speckle">Spots <output id="speckleOut"></output></label><input id="speckle" type="range" min="0" max="0.1" step="0.005" value="0.03"></div>
+      <div><label for="scratches">Scratches <output id="scratchesOut"></output></label><input id="scratches" type="range" min="0" max="15" step="1" value="0"></div>
+      <div><label for="blob">One smudge <output id="blobOut"></output></label><input id="blob" type="range" min="0" max="0.15" step="0.01" value="0"></div>
+      <div><label for="blur">Blur <output id="blurOut"></output></label><input id="blur" type="range" min="0" max="3" step="1" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="reroll">New damage</button>
+      <span class="note">Damage pattern #<span id="seed">1</span>. The spots, scratches and smudges are the same size in module units on both symbols.</span>
+    </div>
+  </section>
+
+  <div class="pair">
+    <section class="panel sym">
+      <h3><span class="swatch" style="background:var(--qr)"></span>QR code</h3>
+      <div class="spec" id="qrSpec"></div>
+      <canvas id="qrCanvas"></canvas>
+      <div class="verdict" id="qrVerdict"></div>
+    </section>
+    <section class="panel sym">
+      <h3><span class="swatch" style="background:var(--tag)"></span>CubeTag</h3>
+      <div class="spec" id="tagSpec"></div>
+      <canvas id="tagCanvas"></canvas>
+      <div class="verdict" id="tagVerdict"></div>
+    </section>
+  </div>
+
+  <h2>How much damage does each survive?</h2>
+  <p class="note">Runs many damage patterns at each level, with the settings above (text, QR level, spare the finders), and counts how often each symbol reads back exactly.</p>
+  <section class="panel">
+    <div class="row">
+      <div><label for="kind">Damage</label><br>
+        <select id="kind"><option value="speckle">Spots</option><option value="scratches">Scratches</option><option value="blob">One smudge</option></select></div>
+      <div><label for="trials">Patterns per level</label><br>
+        <select id="trials"><option>20</option><option selected>50</option><option>200</option></select></div>
+      <button class="primary" id="runSweep">Run</button>
+      <span class="note" id="sweepStatus"></span>
+    </div>
+    <svg id="chart" viewBox="0 0 900 320" role="img" aria-label="Share of reads that succeed, by damage level"></svg>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--qr)"></i>QR code (jsQR)</span>
+      <span><i class="swatch" style="background:var(--tag)"></i>CubeTag (EgCyclic)</span>
+    </div>
+    <details><summary>Table</summary><table id="sweepTable"></table></details>
+  </section>
+
+  <h2>What is being compared</h2>
+  <p>The QR code is the smallest one that holds the text at the chosen level. The CubeTag is always
+    34 × 34 modules: a one-module frame around 1024 cells, which hold one EgCyclic codeword in a fixed
+    shuffled order so that a scratch hits bits scattered over the whole codeword.</p>
+  <p>The two codes fail in different ways. The QR code's Reed–Solomon code counts damage in bytes, so a
+    single smudge that ruins 60 neighbouring modules costs it only a few bytes. The CubeTag's code counts
+    damage in bits and corrects them by majority votes: it survives many small hits scattered everywhere,
+    and fails on one large smudge.</p>
+  <p class="note">Speed: both readers spend a few milliseconds on the image. jsQR also searches for a symbol
+    anywhere and at any angle, while this CubeTag reader assumes an upright symbol, so total read
+    times are not a fair race. The EgCyclic decoding step alone is shown separately.</p>
+</main>
+<div class="tip" id="tip"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
