@@ -32,38 +32,42 @@ module. Reproduce with `npm run sweep -- <kind> 200 <level> [spare]`; the CSVs a
 
 ### Headline: settings that favour the QR code
 
-The headline comparison is set up so that every difference we could not remove goes QR's way:
+The headline comparison is set up so that every difference we could not remove goes QR's way. The
+main opponent is QR level **M**, the closest QR code in size:
 
-| | CubeTag | QR code | Favours |
+| | CubeTag | QR-M | Favours |
 | --- | --- | --- | --- |
 | Payload | 79 bytes | 79 bytes | even |
 | Module size, damage size | same, in module units | same | even |
-| Error correction | 24% of the bits are parity | level **Q**: 55% of the bytes are parity | QR |
-| Symbol area | 34 × 34 = 1156 modules | v7 45 × 45 = 2025 modules (75% bigger) | QR |
+| Error correction | 24% of the bits are parity | 36% of the bytes are parity | QR |
+| Symbol area | 34 × 34 = 1156 modules | v5 37 × 37 = 1369 modules (18% bigger) | QR |
 | Finder patterns | frame spared | finder, timing and alignment patterns spared | QR (its finders are the fragile ones) |
 | Reported | success rate only | success rate only | even (no speed race: jsQR also searches for tilted symbols) |
 
-These are the lab's default settings.
+These are the lab's default settings. The last column is a stress test, QR level **Q**: 55% of its
+bytes are parity and the symbol is 75% bigger (v7, 45 × 45).
 
-| Damage | CubeTag | QR-Q, finders spared |
-| --- | ---: | ---: |
-| Spots, 4% of the area | **100%** | 98% |
-| Spots, 5% | **98%** | 92% |
-| Spots, 6% | **94%** | 66% |
-| Spots, 8% | **54%** | 9% |
-| 8 scratches | 94% | **98%** |
-| 10 scratches | 70% | **96%** |
-| 12 scratches | 33% | **91%** |
-| One smudge, 4% of the area | 87% | **100%** |
-| One smudge, 6% | 2% | **100%** |
-| One smudge, 15% | 0% | **98%** |
+| Damage | CubeTag | QR-M, finders spared | QR-Q, finders spared |
+| --- | ---: | ---: | ---: |
+| Spots, 4% of the area | **100%** | 81% | 98% |
+| Spots, 5% | **98%** | 47% | 92% |
+| Spots, 6% | **94%** | 12% | 66% |
+| Spots, 8% | **54%** | 1% | 9% |
+| 8 scratches | **94%** | 89% | 98% |
+| 10 scratches | **70%** | 63% | 96% |
+| 12 scratches | 33% | 33% | 91% |
+| One smudge, 4% of the area | 87% | **100%** | 100% |
+| One smudge, 6% | 2% | **100%** | 100% |
+| One smudge, 10% | 0% | **94%** | 100% |
 
-- **Spots (dirt, print speckle): CubeTag wins** with half the parity share and a smaller symbol.
-  At 6% spots it reads 94% of the time, against 66% for the QR code.
-- **Scratches and one big smudge: the QR code wins.** Reed–Solomon counts damage in bytes, so a
-  smudge over 60 neighbouring modules costs it only a few bytes. The same smudge costs CubeTag about
-  60 bit errors, past what its votes fix (reliably about 25–30). Long scratches are partly the same
-  story. A CubeTag would need erasure marking or several interleaved codewords to compete here.
+- **Spots (dirt, print speckle): CubeTag wins clearly.** At 6% spots it reads 94% of the time,
+  against 12% for the similar-sized QR-M, with a smaller symbol and a third less parity. Only the much
+  bigger QR-Q gets close, and it still falls behind from 5% spots.
+- **Scratches: about even with QR-M**, behind the bigger QR-Q.
+- **One big smudge: the QR code wins.** Reed–Solomon counts damage in bytes, so a smudge over 60
+  neighbouring modules costs it only a few bytes. The same smudge costs CubeTag about 60 bit errors,
+  past what its votes fix (reliably about 25–30). A CubeTag would need erasure marking or several
+  interleaved codewords to compete here.
 
 ### All settings
 
