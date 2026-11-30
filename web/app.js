@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const wasmUrl = "cubetag.wasm";
 const codec = await loadCodec(wasmUrl);
 const wasmBytes = (await (await fetch(wasmUrl)).arrayBuffer()).byteLength;
-$("wasmSize").textContent = `${Math.round(wasmBytes / 1024)} KB`;
+$("wasmSize").textContent = `a ${Math.round(wasmBytes / 1024)} KB`;
 $("cap").textContent = codec.capacity;
 
 let seed = 1;
@@ -63,7 +63,6 @@ function update() {
   $("qrVerdict").innerHTML = r.qr.ok
     ? `<span class="ok">✓ Read</span><small>${ms(r.qr.ms)} in jsQR</small>`
     : `<span class="bad">✗ ${r.qr.wrong ? "Wrong text" : "Not read"}</span><small>${ms(r.qr.ms)} in jsQR</small>`;
-  $("qrVerdict").innerHTML += `<div class="sub">${r.qrGmd.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'} Erasure decoder: ${r.qrGmd.ok ? "read" : r.qrGmd.wrong ? "wrong text" : "not read"} <small>${ms(r.qrGmd.ms)}</small></div>`;
   const errs = r.tag.bitErrors == null ? "" : `${r.tag.bitErrors} of 1023 bits read wrong; `;
   $("tagVerdict").innerHTML = r.tag.ok
     ? `<span class="ok">✓ Read</span><small>${errs}corrected in ${ms(r.tag.decodeMs)} (${ms(r.tag.ms)} with image)</small>`
@@ -97,13 +96,13 @@ function drawChart(sw, rows) {
   }
   xs.forEach((x, i) => { el("text", { x: X(i), y: H - M.b + 18, "text-anchor": "middle" }, svg).textContent = sw.fmt(x); });
   el("text", { x: (M.l + W - M.r) / 2, y: H - 6, "text-anchor": "middle" }, svg).textContent = sw.label;
-  const series = [["qr", "var(--qr)", "QR, jsQR", ""], ["gmd", "var(--qr)", "QR, erasures", "6 4"], ["tag", "var(--tag)", "CubeTag", ""]];
-  for (const [key, color, name, dash] of series) {
+  const series = [["qr", "var(--qr)", "QR code"], ["tag", "var(--tag)", "CubeTag"]];
+  for (const [key, color, name] of series) {
     const pts = rows.map((r, i) => [X(i), Y(r[key])]);
     if (!pts.length) continue;
-    el("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 2, "stroke-dasharray": dash }, svg);
+    el("polyline", { points: pts.map((p) => p.join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 2 }, svg);
     pts.forEach(([x, y], i) => {
-      const c = el("circle", { cx: x, cy: y, r: 5, fill: dash ? "var(--card)" : color, stroke: dash ? color : "var(--card)", "stroke-width": 2 }, svg);
+      const c = el("circle", { cx: x, cy: y, r: 5, fill: color, stroke: "var(--card)", "stroke-width": 2 }, svg);
       const hit = el("circle", { cx: x, cy: y, r: 14, fill: "transparent" }, svg);
       hit.addEventListener("mousemove", (ev) => {
         const tip = $("tip");
@@ -114,11 +113,11 @@ function drawChart(sw, rows) {
       void c;
     });
     const [lx, ly] = pts[pts.length - 1];
-    el("text", { x: lx + 10, y: ly + { qr: 16, gmd: 2, tag: -12 }[key], class: "lbl" }, svg).textContent = name;
+    el("text", { x: lx + 10, y: ly + (key === "qr" ? 14 : -6), class: "lbl" }, svg).textContent = name;
   }
   const t = $("sweepTable");
-  t.innerHTML = `<tr><th>${sw.label}</th><th>QR, jsQR</th><th>QR, erasures</th><th>CubeTag</th><th>CubeTag bits wrong (mean)</th></tr>` +
-    rows.map((r, i) => `<tr><td>${sw.fmt(xs[i])}</td><td>${(r.qr * 100).toFixed(0)}%</td><td>${(r.gmd * 100).toFixed(0)}%</td><td>${(r.tag * 100).toFixed(0)}%</td><td>${r.bits.toFixed(1)}</td></tr>`).join("");
+  t.innerHTML = `<tr><th>${sw.label}</th><th>QR read</th><th>CubeTag read</th><th>CubeTag bits wrong (mean)</th></tr>` +
+    rows.map((r, i) => `<tr><td>${sw.fmt(xs[i])}</td><td>${(r.qr * 100).toFixed(0)}%</td><td>${(r.tag * 100).toFixed(0)}%</td><td>${r.bits.toFixed(1)}</td></tr>`).join("");
 }
 
 $("runSweep").addEventListener("click", async () => {
@@ -129,12 +128,12 @@ $("runSweep").addEventListener("click", async () => {
   for (const [i, x] of sw.levels.entries()) {
     $("sweepStatus").textContent = `Level ${i + 1} of ${sw.levels.length}…`;
     await new Promise((r) => setTimeout(r));
-    let q = 0, g = 0, t = 0, bits = 0;
+    let q = 0, t = 0, bits = 0;
     for (let s = 1; s <= trials; s++) {
       const r = lab.run({ seed: 1000 + s, ...sw.opts(x), spareFinders: spare });
-      q += r.qr.ok; g += r.qrGmd.ok; t += r.tag.ok; bits += r.tag.bitErrors ?? 0;
+      q += r.qr.ok; t += r.tag.ok; bits += r.tag.bitErrors ?? 0;
     }
-    rows.push({ qr: q / trials, gmd: g / trials, tag: t / trials, bits: bits / trials });
+    rows.push({ qr: q / trials, tag: t / trials, bits: bits / trials });
     drawChart(sw, rows.concat());
   }
   $("sweepStatus").textContent = `${trials} damage patterns per level.`;

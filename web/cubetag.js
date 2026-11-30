@@ -46,23 +46,6 @@ export async function loadCodec(source) {
       const n = x.ct_encode(payload.length);
       return n < 0 ? null : mem().slice(outPtr, outPtr + n);
     },
-    /**
-     * Reed–Solomon errors-and-erasures decoding of one QR block, by the Rust crate `reed-solomon`
-     * 0.2.1. Returns { bytes, errors } or null when 2*errors + erasures > nsym - margin.
-     */
-    rsDecode(block, nsym, erasures = [], margin = 0) {
-      const m = mem();
-      m.set(block, inPtr);
-      m.set(erasures, inPtr + block.length);
-      const e = x.rs_decode(block.length, nsym, erasures.length, margin);
-      return e < 0 ? null : { bytes: mem().slice(outPtr, outPtr + block.length), errors: e };
-    },
-    /** Reed–Solomon encoding (data then nsym parity bytes), for tests. */
-    rsEncode(data, nsym) {
-      mem().set(data, inPtr);
-      const n = x.rs_encode(data.length, nsym);
-      return n < 0 ? null : mem().slice(outPtr, outPtr + n);
-    },
     /** Uint8Array(1023) of 0/1 -> { status: "ok" | "failed" | "rejected", payload?, flips? } */
     decode(bits) {
       mem().set(bits, inPtr);
@@ -92,15 +75,13 @@ export function structural(r, c) {
   return r === 0 || c === 0 || r === SIZE - 1 || c === SIZE - 1;
 }
 
-export function otsu(gray) {
+function otsu(gray) {
   const hist = new Float64Array(256);
   for (const v of gray) hist[v]++;
   const total = gray.length;
   let sum = 0;
   for (let i = 0; i < 256; i++) sum += i * hist[i];
-  // Every threshold in a run of equally good ones splits the pixels the same way (e.g. anything
-  // between 0 and 255 on a pure black-and-white image), so return the middle of the run.
-  let sumB = 0, wB = 0, best = 0, lo = 127, hi = 127;
+  let sumB = 0, wB = 0, best = 0, thr = 128;
   for (let i = 0; i < 256; i++) {
     wB += hist[i];
     if (!wB) continue;
@@ -109,10 +90,9 @@ export function otsu(gray) {
     sumB += i * hist[i];
     const mB = sumB / wB, mF = (sum - sumB) / wF;
     const between = wB * wF * (mB - mF) * (mB - mF);
-    if (between > best * (1 + 1e-12)) { best = between; lo = hi = i; }
-    else if (between >= best * (1 - 1e-12)) hi = i;
+    if (between > best) { best = between; thr = i; }
   }
-  return (lo + hi) / 2 + 0.5;
+  return thr + 0.5;
 }
 
 /** Two passes of a 3 x 3 mean: removes pixel noise before the frame is located. */

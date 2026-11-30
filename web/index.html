@@ -47,8 +47,6 @@
   .verdict { margin-top: 10px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .verdict .ok { color: var(--ok); } .verdict .bad { color: var(--bad); }
   .verdict small { font-weight: 400; color: var(--muted); font-size: 13px; }
-  .verdict { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .verdict .sub { font-weight: 400; font-size: 14px; }
   .note { font-size: 13px; color: var(--muted); }
   #chart { width: 100%; margin-top: 12px; }
   #chart text { fill: var(--muted); font-size: 12px; }
@@ -68,10 +66,8 @@
   <p class="lede">CubeTag is a QR-like code protected by a code from the hypercube, the cyclic
     Euclidean-geometry code EG(2, 2<sup>5</sup>): 1023 bits, 781 of them data. Both symbols below carry
     the same text, get exactly the same damage, and are read back from the damaged pixels. The QR code
-    is read twice: by <a href="https://github.com/cozmo/jsQR">jsQR</a>, and by an erasure decoder that
-    uses each module's grey level to tell Reed–Solomon which bytes to distrust. The CubeTag is read
-    by the hypercube decoder, which only sees black or white. Both decoders are in one
-    <span id="wasmSize">small</span> WebAssembly file, and everything runs in this page.</p>
+    is read by <a href="https://github.com/cozmo/jsQR">jsQR</a>; the CubeTag by
+    <span id="wasmSize">a small</span> WebAssembly decoder. Everything runs in this page.</p>
 
   <section class="panel">
     <label for="text">Text to encode (<span id="bytes">0</span> bytes, CubeTag holds up to <span id="cap">94</span>)</label>
@@ -97,7 +93,7 @@
       <button class="primary" id="reroll">New damage</button>
       <span class="note">Damage pattern #<span id="seed">1</span>. The spots, scratches and smudges are the same size in module units on both symbols.</span>
     </div>
-    <p class="note" style="margin-top:12px">The defaults favour the QR code: level M gives it more parity and a slightly bigger symbol than the CubeTag, its finder patterns are spared, and its erasure decoder sees grey levels that the CubeTag decoder does not.</p>
+    <p class="note" style="margin-top:12px">The defaults favour the QR code: level M gives it more parity and a slightly bigger symbol than the CubeTag, and its finder patterns are spared.</p>
   </section>
 
   <div class="pair">
@@ -128,8 +124,7 @@
     </div>
     <svg id="chart" viewBox="0 0 900 320" role="img" aria-label="Share of reads that succeed, by damage level"></svg>
     <div class="legend">
-      <span><i class="swatch" style="background:var(--qr)"></i>QR code, jsQR</span>
-      <span><svg width="22" height="12" aria-hidden="true"><line x1="1" y1="6" x2="21" y2="6" stroke="var(--qr)" stroke-width="2" stroke-dasharray="6 4"/></svg>QR code, erasure decoder</span>
+      <span><i class="swatch" style="background:var(--qr)"></i>QR code (jsQR)</span>
       <span><i class="swatch" style="background:var(--tag)"></i>CubeTag (EgCyclic)</span>
     </div>
     <details><summary>Table</summary><table id="sweepTable"></table></details>
