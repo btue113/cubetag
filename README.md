@@ -87,8 +87,53 @@ web/vendor/  jsQR 1.4.0 (Apache-2.0) and qrcode-generator 1.4.4 (MIT), for the c
 bench/       sweep.mjs: the same trials in Node, as CSV
 ```
 
-Rebuild the WebAssembly module with `npm run build:wasm` (needs the `wasm32-unknown-unknown` Rust
-target).
+## How the libraries are brought in
+
+The page has no bundler and no build step. Everything it loads is committed under `web/`, so a
+clone can be served as is. The three outside pieces are pinned and come in as follows.
+
+**ecc-hypercube (the EgCyclic decoder), compiled to WebAssembly.**
+
+- `wasm/Cargo.toml` takes it as a Rust git dependency, pinned to commit `b12b271`, and
+  `wasm/Cargo.lock` is committed.
+- `wasm/src/lib.rs` adds the payload framing (length byte, CRC-16) and exports a plain C ABI:
+  `ct_in_ptr`, `ct_out_ptr`, `ct_capacity`, `ct_encode`, `ct_decode` and `ct_flips`.
+- There is no wasm-bindgen and no JS glue file, and the module imports nothing.
+- `npm run build:wasm` runs `cargo build --release --target wasm32-unknown-unknown` (LTO,
+  `panic = "abort"`, stripped) and copies the result to `web/cubetag.wasm`.
+- `loadCodec` in `web/cubetag.js` loads it with `fetch` and `WebAssembly.instantiate`. It writes
+  bytes into the input buffer, calls an export and reads the output buffer.
+
+**jsQR and qrcode-generator (the QR side of the comparison).**
+
+- `package.json` lists both as exact-version npm dev dependencies: `jsqr` 1.4.0 and
+  `qrcode-generator` 1.4.4. `package-lock.json` is committed.
+- `npm run vendor` copies their browser builds, unchanged apart from a one-line header naming the
+  version, license and source, to `web/vendor/jsQR.js` and `web/vendor/qrcode.js`.
+- The page loads them with plain `<script>` tags, which define the globals `jsQR` and `qrcode`.
+  `app.js` passes those into `lab.js`, so the page needs no CDN.
+- The Node benchmark imports the same two packages from `node_modules`.
+- Neither library is used to read a CubeTag. They only make and read the QR codes compared against.
+
+**The lab's own code.**
+
+- `web/*.js` are plain ES modules that never touch the DOM, except `app.js`.
+- The page and `bench/sweep.mjs` import the same files, so the page and the published numbers come
+  from the same code.
+
+From a fresh clone:
+
+```sh
+npm install                                 # jsQR + qrcode-generator, for vendor and the benchmark
+npm run vendor                              # refresh web/vendor (already committed)
+rustup target add wasm32-unknown-unknown
+npm run build:wasm                          # refresh web/cubetag.wasm (already committed)
+npm run serve                               # http://localhost:8137
+npm run sweep -- speckle 200 M              # one results table, as CSV
+```
+
+Building the WebAssembly module again gives a byte-identical `web/cubetag.wasm` with the same Rust
+toolchain (1.99.0).
 
 ## Not done yet
 
