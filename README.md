@@ -176,6 +176,10 @@ toolchain (1.99.0).
   use instead of rounding to black or white.
 - Erasures for large smudges.
 
+The QR side is read by jsQR, which corrects errors only, like the common open-source QR readers. A QR
+reader that also marks unreliable bytes as erasures does better (at 6% spots, QR-M rose from 13% to
+60%, still behind CubeTag's 94%), but few readers do that. That experiment is in commit `e3d13c0`.
+
 ## Credits
 
 Built with the help of [Claude](https://claude.com/claude-code), Anthropic's AI assistant.
