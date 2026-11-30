@@ -9,7 +9,7 @@ by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 61 KB (24 KB gzipp
 decoder. No server, no build step, no framework.
 
 ```sh
-npm run serve        # then open http://localhost:8080
+npm run serve        # then open http://localhost:8137
 ```
 
 ## The symbol
