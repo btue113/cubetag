@@ -8,9 +8,29 @@ exactly the same spots, scratches or smudge, and each is read back from the dama
 by [jsQR](https://github.com/cozmo/jsQR) and the CubeTag by a 63 KB (24 KB gzipped) WebAssembly
 decoder. No server, no build step, no framework.
 
+There is also a **camera scanner** (`scan.html`): point a phone at a CubeTag and a QR code, for
+example the printable **test sheet** (`sheet.html`) after marking it with a pen, and every frame is
+read by both decoders.
+
 ```sh
-npm run serve        # then open http://localhost:8137
+npm run serve        # then open http://localhost:8137 (the camera works on localhost or HTTPS)
 ```
+
+## The scanner
+
+`web/scanner.js` finds a CubeTag in a camera frame with [OpenCV.js](https://docs.opencv.org/4.12.0/)
+and hands it to the same reader the lab uses:
+
+1. Grey, blur and an adaptive threshold, which copes with uneven light.
+2. Contours, kept when they are convex quadrilaterals, largest first. The CubeTag's solid frame is one.
+3. Each candidate is warped to an upright square with a white margin, and its 32 × 32 cells are read
+   once. The frame is the same on all four sides, so the cells are decoded in all four orientations
+   (microseconds each), and the CRC-16 inside the payload picks the right one.
+
+jsQR reads the same frames for the QR code, and the page shows each code's success rate over the
+last 60 frames. On synthetic photos (tilted up to 18%, any rotation, light falling from 100% to 55%
+across the frame, blur and noise) the scanner reads 40 of 40, with or without a 6% smudge, in a median
+12–18 ms per 960 × 720 frame (50 ms at worst) on a laptop (`npm test`).
 
 ## The symbol
 
@@ -139,16 +159,19 @@ decode: every failure was a failure to read.
 
 ```
 wasm/        Rust: payload framing + CRC, C ABI exports over ecc-hypercube's EgCyclic
-web/         the page: cubetag.js (symbol, reader, smudge marking), qr.js, damage.js,
-             lab.js (one trial), app.js
+web/         index.html + app.js (damage lab), scan.html + scan.js (camera), sheet.html (print);
+             cubetag.js (symbol, reader, smudge marking), scanner.js (OpenCV.js detection),
+             qr.js, damage.js, lab.js (one trial), style.css
 web/vendor/  jsQR 1.4.0 (Apache-2.0) and qrcode-generator 1.4.4 (MIT), for the comparison
 bench/       sweep.mjs (the same trials in Node, as CSV), tables.mjs (the README tables)
+test/        scan.test.mjs (the scanner on synthetic photos)
 ```
 
 ## How the libraries are brought in
 
-The page has no bundler and no build step. Everything it loads is committed under `web/`, so a
-clone can be served as is. The three outside pieces are pinned and come in as follows.
+The pages have no bundler and no build step. Everything the damage lab and the test sheet load is
+committed under `web/`, so a clone can be served as is. The outside pieces are pinned and come in as
+follows.
 
 **ecc-hypercube (the EgCyclic decoder), compiled to WebAssembly.**
 
@@ -173,6 +196,15 @@ clone can be served as is. The three outside pieces are pinned and come in as fo
 - The Node benchmark imports the same two packages from `node_modules`.
 - Neither library is used to read a CubeTag. They only make and read the QR codes compared against.
 
+**OpenCV.js 4.12.0 (the scanner only).**
+
+- The scanner page loads it from jsDelivr, pinned to `@techstark/opencv-js@4.12.0-release.1`
+  (Apache-2.0), an npm package of the official `docs.opencv.org/4.12.0/opencv.js` build. It is
+  11 MB, about 3 MB compressed, so it is not committed and the lab and test sheet do not load it.
+- The same version is an exact npm dev dependency, so `test/scan.test.mjs` runs the scanner in Node.
+- The Emscripten module is "thenable": `readyOpenCV` in `scanner.js` waits for `cv.Mat` instead of
+  awaiting the module, which would never settle.
+
 **The lab's own code.**
 
 - `web/*.js` are plain ES modules that never touch the DOM, except `app.js`.
@@ -182,12 +214,13 @@ clone can be served as is. The three outside pieces are pinned and come in as fo
 From a fresh clone:
 
 ```sh
-npm install                                 # jsQR + qrcode-generator, for vendor and the benchmark
+npm install                                 # jsQR, qrcode-generator, OpenCV.js, for vendor, benchmark, tests
 npm run vendor                              # refresh web/vendor (already committed)
 rustup target add wasm32-unknown-unknown
 npm run build:wasm                          # refresh web/cubetag.wasm (already committed)
 npm run serve                               # http://localhost:8137
 npm run sweep -- speckle 200 M              # one results table, as CSV
+npm test                                    # the scanner on synthetic photos
 ```
 
 Building the WebAssembly module again gives a byte-identical `web/cubetag.wasm` with the same Rust
@@ -195,7 +228,8 @@ toolchain (1.99.0).
 
 ## Not done yet
 
-- Reading from a phone camera (finding a tilted symbol and correcting perspective).
+- Testing the scanner on real printed, damaged sheets and phone cameras (so far it is tested on
+  synthetic photos and a screenshot of the test sheet).
 - Soft decoding: the reader already measures each module's grey level, which a soft decoder could
   use instead of rounding to black or white.
 

@@ -1,0 +1,38 @@
+/* Shared by scan.html and sheet.html (index.html keeps its own inline copy). */
+:root {
+  --bg: #fcfcfb; --card: #ffffff; --ink: #1d1d1b; --muted: #66665f; --line: #e3e3de;
+  --qr: #3b7dd8; --tag: #d63384; --ok: #1f7a3d; --bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1a1a19; --card: #232321; --ink: #ededea; --muted: #a3a39c; --line: #3a3a37;
+    --qr: #5592e6; --tag: #e0559a; --ok: #5cc27f; --bad: #f07167;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1a1a19; --card: #232321; --ink: #ededea; --muted: #a3a39c; --line: #3a3a37;
+  --qr: #5592e6; --tag: #e0559a; --ok: #5cc27f; --bad: #f07167;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 28px 0 8px; }
+p { margin: 8px 0; }
+a { color: var(--tag); }
+.lede { color: var(--muted); max-width: 720px; }
+.note { font-size: 13px; color: var(--muted); }
+nav.top { display: flex; gap: 16px; font-size: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+nav.top a[aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+button, select { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+input[type=text] { width: 100%; font: 15px ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+label { font-size: 14px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+@media (max-width: 640px) { .pair { grid-template-columns: 1fr; } }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+h3 { font-size: 16px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+code { font: 14px ui-monospace, Menlo, monospace; }

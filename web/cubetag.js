@@ -128,10 +128,37 @@ function median(a) {
 
 /**
  * Reads a CubeTag from a grayscale image (Uint8ClampedArray, w*h) that shows it upright.
- * Smooths away pixel noise, finds the frame from the median first/last dark pixel of every row and column, then samples
- * the centre of every data cell, and marks smudged cells. Returns { bits, erased, box } or null.
+ * Smooths away pixel noise, finds the frame from the median first/last dark pixel of every row
+ * and column, then samples the centre of every data cell, and marks smudged cells.
+ * Returns { bits, erased, box } or null.
  */
-export function read(gray0, w, h) {
+export function read(gray, w, h) {
+  const rc = readCells(gray, w, h);
+  return rc && { ...cellsToBits(rc.cells, 0), box: rc.box };
+}
+
+/**
+ * Cells (1 = dark) of the 32 x 32 data area turned by `rotation` quarter turns, as codeword bits
+ * and smudge erasures. Lets a scanner try all four orientations from one reading.
+ */
+export function cellsToBits(cells, rotation) {
+  let g = cells;
+  for (let k = 0; k < rotation; k++) {
+    const t = new Uint8Array(DATA * DATA);
+    for (let r = 0; r < DATA; r++) for (let c = 0; c < DATA; c++) t[c * DATA + (DATA - 1 - r)] = g[r * DATA + c];
+    g = t;
+  }
+  const smudged = findSmudges(g);
+  const bits = new Uint8Array(N), erased = new Uint8Array(N);
+  for (let j = 0; j < N; j++) {
+    bits[j] = g[PERM[j]];
+    erased[j] = smudged[PERM[j]];
+  }
+  return { bits, erased };
+}
+
+/** The sampling half of `read`: returns { cells, box } or null. */
+export function readCells(gray0, w, h) {
   const sm = smooth(gray0, w, h); // used only to find the frame
   const thr = otsu(sm);
   const dark = (x, y) => sm[y * w + x] < thr;
@@ -163,13 +190,7 @@ export function read(gray0, w, h) {
       }
     cells[cell] = n && s / n < thr ? 1 : 0;
   }
-  const smudged = findSmudges(cells);
-  const bits = new Uint8Array(N), erased = new Uint8Array(N);
-  for (let j = 0; j < N; j++) {
-    bits[j] = cells[PERM[j]];
-    erased[j] = smudged[PERM[j]];
-  }
-  return { bits, erased, box: { L, R, T, B } };
+  return { cells, box: { L, R, T, B } };
 }
 
 /**

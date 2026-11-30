@@ -48,6 +48,8 @@
   .verdict .ok { color: var(--ok); } .verdict .bad { color: var(--bad); }
   .verdict small { font-weight: 400; color: var(--muted); font-size: 13px; }
   .note { font-size: 13px; color: var(--muted); }
+  nav.top { display: flex; gap: 16px; font-size: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  nav.top a[aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
   #chart { width: 100%; margin-top: 12px; }
   #chart text { fill: var(--muted); font-size: 12px; }
   #chart .lbl { fill: var(--ink); font-weight: 600; }
@@ -62,6 +64,7 @@
 </head>
 <body>
 <main>
+  <nav class="top"><a href="./" aria-current="page">Damage lab</a><a href="scan.html">Scanner</a><a href="sheet.html">Test sheet</a></nav>
   <h1>CubeTag damage lab</h1>
   <p class="lede">CubeTag is a QR-like code protected by a code from the hypercube, the cyclic
     Euclidean-geometry code EG(2, 2<sup>5</sup>): 1023 bits, 781 of them data. Both symbols below carry

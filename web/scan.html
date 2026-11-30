@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CubeTag scanner</title>
+<meta name="description" content="Point a phone camera at a CubeTag and a QR code and see which one reads.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .stage { position: relative; width: 100%; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; }
+  .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .stage .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ddd; text-align: center; padding: 20px; font-size: 15px; }
+  .rate { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .text { font: 14px ui-monospace, Menlo, monospace; word-break: break-all; min-height: 1.5em; }
+  .meta { font-size: 13px; color: var(--muted); }
+  #straight { width: 136px; height: 136px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; background: #fff; float: right; margin-left: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <nav class="top"><a href="./">Damage lab</a><a href="scan.html" aria-current="page">Scanner</a><a href="sheet.html">Test sheet</a></nav>
+  <h1>CubeTag scanner</h1>
+  <p class="lede">Point your camera at a CubeTag, a QR code, or both, for example the
+    <a href="sheet.html">test sheet</a> printed and marked with a pen. Every frame is read by both
+    decoders: the CubeTag by OpenCV.js (to find and straighten it) and the hypercube decoder, and the QR
+    code by jsQR. Nothing leaves your device.</p>
+
+  <div class="row" style="margin:12px 0">
+    <button class="primary" id="start" disabled>Loading OpenCV.js…</button>
+    <span class="note" id="status"></span>
+  </div>
+
+  <div class="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="msg" id="msg">The camera starts when you press the button.</div>
+  </div>
+
+  <div class="pair">
+    <section class="panel">
+      <canvas id="straight" width="304" height="304" title="The last CubeTag found, straightened"></canvas>
+      <h3><span class="swatch" style="background:var(--tag)"></span>CubeTag</h3>
+      <div class="rate" id="tagRate">–</div>
+      <div class="meta">of the last <span class="win">0</span> frames read</div>
+      <p class="text" id="tagText"></p>
+      <div class="meta" id="tagMeta"></div>
+    </section>
+    <section class="panel">
+      <h3><span class="swatch" style="background:var(--qr)"></span>QR code</h3>
+      <div class="rate" id="qrRate">–</div>
+      <div class="meta">of the last <span class="win">0</span> frames read</div>
+      <p class="text" id="qrText"></p>
+      <div class="meta" id="qrMeta"></div>
+    </section>
+  </div>
+  <p class="note">Frames read per second: <span id="fps">–</span>. Each rate counts every one of the last 60 frames,
+    so hold both codes in view at once to compare them.</p>
+</main>
+<script src="vendor/jsQR.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.12.0-release.1/dist/opencv.js" id="opencv"></script>
+<script type="module" src="scan.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CubeTag test sheet</title>
+<meta name="description" content="Print a CubeTag and a QR code side by side, damage them, and scan them.">
+<link rel="stylesheet" href="style.css">
+<style>
+  .sheet { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; margin-top: 16px; background: #fff; color: #111; padding: 16px; border-radius: 10px; }
+  .sheet figure { margin: 0; text-align: center; }
+  .sheet figcaption { font-size: 13px; color: #444; margin-top: 6px; }
+  .sheet svg { display: block; max-width: 100%; height: auto; }
+  @media print {
+    nav.top, .controls, .lede, .tips, h1 { display: none; }
+    main { padding: 0; }
+    .sheet { padding: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <nav class="top"><a href="./">Damage lab</a><a href="scan.html">Scanner</a><a href="sheet.html" aria-current="page">Test sheet</a></nav>
+  <h1>Test sheet</h1>
+  <p class="lede">The same text as a CubeTag and as a QR code, printed with the same module size. Print
+    it, damage both the same way (pen dots, a scribble, a smudge of ink, a fold), then open the
+    <a href="scan.html">scanner</a> and hold both in view.</p>
+  <section class="panel controls">
+    <label for="text">Text (up to 94 bytes)</label>
+    <input id="text" type="text" maxlength="200" value="https://tuebui.com/intuitive-information/ — error correction on the hypercube">
+    <div class="row" style="margin-top:12px">
+      <div><label for="level">QR error correction</label><br>
+        <select id="level"><option value="L">L</option><option value="M" selected>M</option><option value="Q">Q</option><option value="H">H</option></select></div>
+      <div><label for="mm">Module size</label><br>
+        <select id="mm"><option value="1">1 mm</option><option value="1.5" selected>1.5 mm</option><option value="2">2 mm</option></select></div>
+      <button class="primary" onclick="print()">Print</button>
+      <span class="note" id="err"></span>
+    </div>
+  </section>
+  <div class="sheet" id="sheet"></div>
+  <p class="note tips">Print at 100% scale ("actual size"). Good tests: ten pen dots on each, one thick
+    pen stroke across each, a coin-sized ink smudge on each, or a crease through both.</p>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script type="module">
+  import { loadCodec, layout, SIZE } from "./cubetag.js";
+  import { makeQR } from "./qr.js";
+  const $ = (id) => document.getElementById(id);
+  const codec = await loadCodec("cubetag.wasm");
+  const QUIET = 4;
+
+  function svg(modules, size, mm, label) {
+    const side = size + 2 * QUIET;
+    let rects = "";
+    for (let r = 0; r < size; r++)
+      for (let c = 0; c < size; c++)
+        if (modules[r * size + c]) rects += `<rect x="${c + QUIET}" y="${r + QUIET}" width="1.02" height="1.02"/>`;
+    return `<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" width="${side * mm}mm" height="${side * mm}mm" shape-rendering="crispEdges" role="img" aria-label="${label}">
+      <rect width="${side}" height="${side}" fill="#fff"/><g fill="#000">${rects}</g></svg><figcaption>${label}</figcaption></figure>`;
+  }
+
+  function draw() {
+    const payload = new TextEncoder().encode($("text").value);
+    const bits = codec.encode(payload);
+    if (!bits) { $("err").textContent = `CubeTag holds at most ${codec.capacity} bytes`; return; }
+    $("err").textContent = "";
+    const qr = makeQR(window.qrcode, payload, $("level").value);
+    const mm = +$("mm").value;
+    $("sheet").innerHTML =
+      svg(layout(bits), SIZE, mm, `CubeTag, ${SIZE} × ${SIZE}`) +
+      svg(qr.modules, qr.size, mm, `QR version ${qr.version}-${qr.level}, ${qr.size} × ${qr.size}`);
+  }
+  for (const id of ["text", "level", "mm"]) $(id).addEventListener("input", draw);
+  draw();
+</script>
+</body>
+</html>

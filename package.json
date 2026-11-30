@@ -8,9 +8,11 @@
     "build:wasm": "cd wasm && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/cubetag_wasm.wasm ../web/cubetag.wasm",
     "vendor": "node bench/vendor.mjs",
     "sweep": "node bench/sweep.mjs",
-    "serve": "python3 -m http.server -d web 8137"
+    "serve": "python3 -m http.server -d web 8137",
+    "test": "node test/scan.test.mjs"
   },
   "devDependencies": {
+    "@techstark/opencv-js": "4.12.0-release.1",
     "jsqr": "1.4.0",
     "qrcode-generator": "1.4.4"
   }
