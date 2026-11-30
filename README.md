@@ -27,9 +27,48 @@ spots lands on bits scattered over the whole codeword.
 ## Results
 
 Success rate over 200 damage patterns per level, 79-byte text, both symbols drawn at 6 pixels per
-module. "Spared" leaves the finder patterns (QR) and frame (CubeTag) undamaged, so only the
-error-correcting codes are compared. Reproduce with `npm run sweep -- <kind> 200 <level> [spare]`; the
-CSVs are in [`bench/results`](bench/results).
+module. Reproduce with `npm run sweep -- <kind> 200 <level> [spare]`; the CSVs are in
+[`bench/results`](bench/results).
+
+### Headline: settings that favour the QR code
+
+The headline comparison is set up so that every difference we could not remove goes QR's way:
+
+| | CubeTag | QR code | Favours |
+| --- | --- | --- | --- |
+| Payload | 79 bytes | 79 bytes | even |
+| Module size, damage size | same, in module units | same | even |
+| Error correction | 24% of the bits are parity | level **Q**: 55% of the bytes are parity | QR |
+| Symbol area | 34 × 34 = 1156 modules | v7 45 × 45 = 2025 modules (75% bigger) | QR |
+| Finder patterns | frame spared | finder, timing and alignment patterns spared | QR (its finders are the fragile ones) |
+| Reported | success rate only | success rate only | even (no speed race: jsQR also searches for tilted symbols) |
+
+These are the lab's default settings.
+
+| Damage | CubeTag | QR-Q, finders spared |
+| --- | ---: | ---: |
+| Spots, 4% of the area | **100%** | 98% |
+| Spots, 5% | **98%** | 92% |
+| Spots, 6% | **94%** | 66% |
+| Spots, 8% | **54%** | 9% |
+| 8 scratches | 94% | **98%** |
+| 10 scratches | 70% | **96%** |
+| 12 scratches | 33% | **91%** |
+| One smudge, 4% of the area | 87% | **100%** |
+| One smudge, 6% | 2% | **100%** |
+| One smudge, 15% | 0% | **98%** |
+
+- **Spots (dirt, print speckle): CubeTag wins** with half the parity share and a smaller symbol.
+  At 6% spots it reads 94% of the time, against 66% for the QR code.
+- **Scratches and one big smudge: the QR code wins.** Reed–Solomon counts damage in bytes, so a
+  smudge over 60 neighbouring modules costs it only a few bytes. The same smudge costs CubeTag about
+  60 bit errors, past what its votes fix (reliably about 25–30). Long scratches are partly the same
+  story. A CubeTag would need erasure marking or several interleaved codewords to compete here.
+
+### All settings
+
+"Spared" leaves the finder patterns (QR) and frame (CubeTag) undamaged; the other columns damage
+everything. QR-L and QR-M are v5, 37 × 37; QR-Q is v7, 45 × 45.
 
 **Spots** (ink or paper dots 0.6 module wide, % of the symbol area):
 
@@ -58,19 +97,10 @@ CSVs are in [`bench/results`](bench/results).
 | 6% | 2% | 39% | 81% | **100%** | 88% | **100%** |
 | 10% | 0% | 0% | 74% | 94% | 88% | **100%** |
 
-What this shows:
-
-- **Scattered damage (dirt, print defects, scuffs): CubeTag wins.** At 4% spots it still reads every
-  time, while QR-L reads 3% of the time and QR-M about half the time, from a smaller symbol with less
-  parity (24% of the bits, against 36% for QR-M). Even QR-Q, 75% bigger and with spared finders,
-  falls behind from 5% spots.
-- **The QR finder squares are a weak point.** With them damaged too, QR-M already fails 7% of the
-  time at 1% spots. CubeTag's frame is found from medians over every row and column, so a few spots
-  on it do nothing.
-- **One big smudge: QR wins.** Reed–Solomon counts damage in bytes: a smudge over 60 neighbouring
-  modules costs QR only a few bytes, but costs CubeTag 60 bit errors, past what its votes can fix
-  (it reliably fixes about 25–30). A CubeTag would need erasure marking or several interleaved
-  codewords to compete here.
+With nothing spared, the QR finder squares become a weak point: QR-M already fails 7% of the time
+at 1% spots. CubeTag's frame is found from medians over every row and column, so a few spots on it
+do nothing. That is a real-world advantage, but it is a property of the finders, not of the codes,
+so it is kept out of the headline.
 
 **Speed.** Both readers spend a few milliseconds on the image, and jsQR also searches for the symbol
 at any position and angle, so total read times are not a fair race. The EgCyclic decoding step alone

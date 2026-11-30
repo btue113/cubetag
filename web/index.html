@@ -76,15 +76,15 @@
       <div><label for="level">QR error correction</label><br>
         <select id="level">
           <option value="L">L (7% recovery)</option>
-          <option value="M" selected>M (15% recovery)</option>
-          <option value="Q">Q (25% recovery)</option>
+          <option value="M">M (15% recovery)</option>
+          <option value="Q" selected>Q (25% recovery)</option>
           <option value="H">H (30% recovery)</option>
         </select></div>
-      <div><label><input type="checkbox" id="spare"> Spare the finder patterns</label><br>
+      <div><label><input type="checkbox" id="spare" checked> Spare the finder patterns</label><br>
         <span class="note">Damage only the data, so the two codes are compared, not the two finders.</span></div>
     </div>
     <div class="controls">
-      <div><label for="speckle">Spots <output id="speckleOut"></output></label><input id="speckle" type="range" min="0" max="0.1" step="0.005" value="0.03"></div>
+      <div><label for="speckle">Spots <output id="speckleOut"></output></label><input id="speckle" type="range" min="0" max="0.1" step="0.005" value="0.06"></div>
       <div><label for="scratches">Scratches <output id="scratchesOut"></output></label><input id="scratches" type="range" min="0" max="15" step="1" value="0"></div>
       <div><label for="blob">One smudge <output id="blobOut"></output></label><input id="blob" type="range" min="0" max="0.15" step="0.01" value="0"></div>
       <div><label for="blur">Blur <output id="blurOut"></output></label><input id="blur" type="range" min="0" max="3" step="1" value="0"></div>
@@ -93,6 +93,7 @@
       <button class="primary" id="reroll">New damage</button>
       <span class="note">Damage pattern #<span id="seed">1</span>. The spots, scratches and smudges are the same size in module units on both symbols.</span>
     </div>
+    <p class="note" style="margin-top:12px">The defaults favour the QR code: level Q gives it more parity and a bigger symbol than the CubeTag, and its finder patterns are spared.</p>
   </section>
 
   <div class="pair">
